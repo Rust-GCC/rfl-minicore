@@ -5,7 +5,9 @@
     decl_macro,
     prelude_import,
     intrinsics,
-    staged_api
+    staged_api,
+    optin_builtin_traits,
+    negative_impls
 )]
 #![no_core]
 
@@ -19,6 +21,14 @@ mod prelude {
         pub use crate::result::Result::{self, Err, Ok};
 
         pub use crate::macros::*;
+
+        pub use crate::marker::{Copy, PhantomData, PhantomPinned, Send, Sized, Sync};
+
+        pub use crate::clone::Clone;
+
+        pub use crate::default::Default;
+
+        pub use crate::ops::{Deref, Drop, FnMut, FnOnce};
     }
 }
 
@@ -31,7 +41,9 @@ pub mod option {
 
 pub mod result {
     pub enum Result<T, E> {
+        #[lang = "Ok"]
         Ok(T),
+        #[lang = "Err"]
         Err(E),
     }
 }
@@ -66,6 +78,12 @@ pub mod ffi {
     pub type c_ulonglong = u64;
     pub type c_float = f32;
     pub type c_double = f64;
+}
+
+pub mod default {
+    pub trait Default: Sized {
+        fn default() -> Self;
+    }
 }
 
 pub mod mem {
@@ -105,6 +123,18 @@ pub mod mem {
     }
 }
 
+pub mod ptr {
+    use crate::marker::Sized;
+
+    #[stable(feature = "nonnull", since = "1.25.0")]
+    #[repr(transparent)]
+    #[rustc_layout_scalar_valid_range_start(1)]
+    #[rustc_nonnull_optimization_guaranteed]
+    pub struct NonNull<T: ?Sized> {
+        _pointer: *const T,
+    }
+}
+
 pub mod panicking {
     #[lang = "panic"] // needed by codegen for panic on overflow and other `Assert` MIR terminators
     pub const fn panic(_: &'static str) -> ! {
@@ -133,7 +163,89 @@ pub mod intrinsics {
     }
 }
 
-pub mod num {}
+pub mod num {
+    use crate::marker::PhantomData;
+    use crate::marker::{Clone, Copy};
+
+    // FIXME: This is a stub and does not have *any* behavior for now. This is just for compiling RfL, not running it
+    #[repr(transparent)]
+    pub struct NonZero<T>(PhantomData<T>);
+
+    // #[stable(feature = "generic_nonzero", since = "1.79.0")]
+    // #[repr(transparent)]
+    // #[rustc_nonnull_optimization_guaranteed]
+    // #[rustc_diagnostic_item = "NonZero"]
+    // pub struct NonZero<T: ZeroablePrimitive>(T::NonZeroInner);
+
+    // #[derive(PartialEq, Eq, PartialOrd, Ord, Clone, Copy, Default, Hash)]
+    #[derive(Clone, Copy, Default)]
+    #[repr(transparent)]
+    pub struct Wrapping<T>(pub T);
+}
+
+pub mod ops {
+    use crate::marker::Sized;
+
+    #[lang = "deref"]
+    #[stable(feature = "rust1", since = "1.0.0")]
+    pub trait Deref {
+        /// The resulting type after dereferencing.
+        #[stable(feature = "rust1", since = "1.0.0")]
+        #[rustc_diagnostic_item = "deref_target"]
+        type Target: ?Sized;
+
+        /// Dereferences the value.
+        #[must_use]
+        #[stable(feature = "rust1", since = "1.0.0")]
+        #[rustc_diagnostic_item = "deref_method"]
+        fn deref(&self) -> &Self::Target;
+    }
+
+    #[lang = "fn_once"]
+    #[rustc_paren_sugar]
+    #[fundamental] // so that regex can rely that `&str: !FnMut`
+    #[must_use = "closures are lazy and do nothing unless called"]
+    pub trait FnOnce<Args> {
+        /// The returned type after the call operator is used.
+        #[lang = "fn_once_output"]
+        #[stable(feature = "fn_once_output", since = "1.12.0")]
+        type Output;
+
+        /// Performs the call operation.
+        #[unstable(feature = "fn_traits", issue = "29625")]
+        extern "rust-call" fn call_once(self, args: Args) -> Self::Output;
+    }
+
+    #[lang = "fn_mut"]
+    #[rustc_paren_sugar]
+    #[fundamental] // so that regex can rely that `&str: !FnMut`
+    #[must_use = "closures are lazy and do nothing unless called"]
+    pub trait FnMut<Args>: FnOnce<Args> {
+        /// Performs the call operation.
+        #[unstable(feature = "fn_traits", issue = "29625")]
+        extern "rust-call" fn call_mut(&mut self, args: Args) -> Self::Output;
+    }
+
+    #[lang = "drop"]
+    pub trait Drop {
+        fn drop(&mut self);
+    }
+
+    #[lang = "try"]
+    pub trait Try {
+        type Ok;
+        type Error;
+
+        #[lang = "into_result"]
+        fn into_result(self) -> Result<Self::Ok, Self::Error>;
+
+        #[lang = "from_error"]
+        fn from_error(v: Self::Error) -> Self;
+
+        #[lang = "from_ok"]
+        fn from_ok(v: Self::Ok) -> Self;
+    }
+}
 
 pub mod marker {
     use crate::clone::Clone;
@@ -166,6 +278,22 @@ pub mod marker {
     #[lang = "phantom_data"]
     #[stable(feature = "rust1", since = "1.0.0")]
     pub struct PhantomData<T: ?Sized>;
+
+    #[stable(feature = "pin", since = "1.33.0")]
+    #[derive(Copy, Clone)]
+    // Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
+    pub struct PhantomPinned;
+
+    #[lang = "sync"]
+    pub unsafe auto trait Sync {}
+
+    impl<T: ?Sized> !Sync for *const T {}
+    impl<T: ?Sized> !Sync for *mut T {}
+
+    pub unsafe auto trait Send {}
+
+    impl<T: ?Sized> !Send for *const T {}
+    impl<T: ?Sized> !Send for *mut T {}
 }
 
 pub mod clone {
