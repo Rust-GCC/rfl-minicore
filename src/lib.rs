@@ -34,8 +34,42 @@ mod prelude {
 
 pub mod option {
     pub enum Option<T> {
+        #[lang = "Some"]
         Some(T),
+        #[lang = "None"]
         None,
+    }
+}
+
+pub mod iter {
+    pub trait Iterator {
+        type Item;
+
+        #[lang = "next"]
+        fn next(&mut self) -> Option<Self::Item>;
+
+        #[inline]
+        fn size_hint(&self) -> (usize, Option<usize>) {
+            (0, None)
+        }
+    }
+
+    pub trait IntoIterator {
+        type Item;
+
+        type IntoIter: Iterator<Item = Self::Item>;
+
+        #[lang = "into_iter"]
+        fn into_iter(self) -> Self::IntoIter;
+    }
+
+    impl<I: Iterator> IntoIterator for I {
+        type Item = I::Item;
+        type IntoIter = I;
+
+        fn into_iter(self) -> I {
+            self
+        }
     }
 }
 
@@ -348,6 +382,12 @@ pub mod convert {
         fn clone(&self) -> Infallible {
             match *self {}
         }
+    }
+
+    pub trait From<T>: Sized {
+        /// Performs the conversion.
+        #[lang = "from"]
+        fn from(_: T) -> Self;
     }
 }
 
