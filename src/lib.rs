@@ -123,6 +123,7 @@ pub mod default {
 pub mod mem {
     use crate::clone::Clone;
     use crate::marker::{Copy, Sized};
+    use crate::ptr;
 
     pub const fn size_of<T>() -> usize {
         crate::intrinsics::size_of::<T>()
@@ -147,6 +148,21 @@ pub mod mem {
         value: ManuallyDrop<T>,
     }
 
+    impl<T> MaybeUninit<T> {
+        pub const fn uninit() -> MaybeUninit<T> {
+            MaybeUninit { uninit: () }
+        }
+
+        pub unsafe fn assume_init_drop(&mut self) {
+            unsafe { ptr::drop_in_place(self.as_mut_ptr()) }
+        }
+
+        pub const fn as_mut_ptr(&mut self) -> *mut T {
+            // `MaybeUninit` and `ManuallyDrop` are both `repr(transparent)` so we can cast the pointer.
+            self as *mut _ as *mut T
+        }
+    }
+
     #[stable(feature = "maybe_uninit", since = "1.36.0")]
     impl<T: Copy> Clone for MaybeUninit<T> {
         #[inline(always)]
@@ -160,12 +176,17 @@ pub mod mem {
 pub mod ptr {
     use crate::marker::Sized;
 
-    #[stable(feature = "nonnull", since = "1.25.0")]
     #[repr(transparent)]
     #[rustc_layout_scalar_valid_range_start(1)]
     #[rustc_nonnull_optimization_guaranteed]
     pub struct NonNull<T: ?Sized> {
         _pointer: *const T,
+    }
+
+    #[lang = "drop_in_place"]
+    pub unsafe fn drop_in_place<T: ?Sized>(to_drop: *mut T) {
+        // Code here does not matter - this is replaced by the
+        // real drop glue by the compiler.
     }
 }
 
