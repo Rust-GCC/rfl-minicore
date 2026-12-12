@@ -129,7 +129,6 @@ pub mod mem {
         crate::intrinsics::size_of::<T>()
     }
 
-    #[stable(feature = "manually_drop", since = "1.20.0")]
     #[lang = "manually_drop"]
     #[derive(Copy, Clone)]
     // , Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -138,7 +137,6 @@ pub mod mem {
         _value: T,
     }
 
-    #[stable(feature = "maybe_uninit", since = "1.36.0")]
     // Lang item so we can wrap other types in it. This is useful for generators.
     #[lang = "maybe_uninit"]
     #[derive(Copy)]
@@ -163,7 +161,6 @@ pub mod mem {
         }
     }
 
-    #[stable(feature = "maybe_uninit", since = "1.36.0")]
     impl<T: Copy> Clone for MaybeUninit<T> {
         #[inline(always)]
         fn clone(&self) -> Self {
@@ -226,7 +223,6 @@ pub mod num {
     #[repr(transparent)]
     pub struct NonZero<T>(PhantomData<T>);
 
-    // #[stable(feature = "generic_nonzero", since = "1.79.0")]
     // #[repr(transparent)]
     // #[rustc_nonnull_optimization_guaranteed]
     // #[rustc_diagnostic_item = "NonZero"]
@@ -276,7 +272,6 @@ pub mod ops {
     pub trait FnOnce<Args> {
         /// The returned type after the call operator is used.
         #[lang = "fn_once_output"]
-        #[stable(feature = "fn_once_output", since = "1.12.0")]
         type Output;
 
         /// Performs the call operation.
@@ -318,7 +313,6 @@ pub mod ops {
 pub mod marker {
     use crate::clone::Clone;
 
-    #[stable(feature = "rust1", since = "1.0.0")]
     #[lang = "sized"]
     #[rustc_on_unimplemented(
         message = "the size for values of type `{Self}` cannot be known at compilation time",
@@ -330,7 +324,6 @@ pub mod marker {
         // Empty.
     }
 
-    #[stable(feature = "rust1", since = "1.0.0")]
     #[lang = "copy"]
     // FIXME(matthewjasper) This allows copying a type that doesn't implement
     // `Copy` because of unsatisfied lifetime bounds (copying `A<'_>` when only
@@ -344,10 +337,8 @@ pub mod marker {
     }
 
     #[lang = "phantom_data"]
-    #[stable(feature = "rust1", since = "1.0.0")]
     pub struct PhantomData<T: ?Sized>;
 
-    #[stable(feature = "pin", since = "1.33.0")]
     #[derive(Copy, Clone)]
     // Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
     pub struct PhantomPinned;
@@ -367,7 +358,6 @@ pub mod marker {
 pub mod clone {
     use crate::marker::Sized;
 
-    #[stable(feature = "rust1", since = "1.0.0")]
     #[lang = "clone"]
     pub trait Clone: Sized {
         /// Returns a copy of the value.
@@ -379,7 +369,6 @@ pub mod clone {
         ///
         /// assert_eq!("Hello", hello.clone());
         /// ```
-        #[stable(feature = "rust1", since = "1.0.0")]
         #[must_use = "cloning is often expensive and is not expected to have side effects"]
         fn clone(&self) -> Self;
 
@@ -389,7 +378,6 @@ pub mod clone {
         /// but can be overridden to reuse the resources of `a` to avoid unnecessary
         /// allocations.
         #[inline]
-        #[stable(feature = "rust1", since = "1.0.0")]
         fn clone_from(&mut self, source: &Self) {
             *self = source.clone()
         }
@@ -397,7 +385,6 @@ pub mod clone {
 
     /// Derive macro generating an impl of the trait `Clone`.
     #[rustc_builtin_macro]
-    #[stable(feature = "builtin_macro_prelude", since = "1.38.0")]
     #[allow_internal_unstable(core_intrinsics, derive_clone_copy)]
     pub macro Clone($item:item) {
         /* compiler built-in */
@@ -407,11 +394,9 @@ pub mod clone {
 pub mod convert {
     use crate::clone::Clone;
 
-    #[stable(feature = "convert_infallible", since = "1.34.0")]
     #[derive(Copy)]
     pub enum Infallible {}
 
-    #[stable(feature = "convert_infallible", since = "1.34.0")]
     impl Clone for Infallible {
         fn clone(&self) -> Infallible {
             match *self {}
@@ -429,7 +414,6 @@ pub mod cell {
     use crate::marker::Sized;
 
     #[lang = "unsafe_cell"]
-    #[stable(feature = "rust1", since = "1.0.0")]
     #[repr(transparent)]
     #[repr(no_niche)] // rust-lang/rust#68303.
     pub struct UnsafeCell<T: ?Sized> {
