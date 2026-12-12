@@ -242,18 +242,31 @@ pub mod ops {
     use crate::marker::Sized;
 
     #[lang = "deref"]
-    #[stable(feature = "rust1", since = "1.0.0")]
     pub trait Deref {
         /// The resulting type after dereferencing.
-        #[stable(feature = "rust1", since = "1.0.0")]
         #[rustc_diagnostic_item = "deref_target"]
         type Target: ?Sized;
 
         /// Dereferences the value.
         #[must_use]
-        #[stable(feature = "rust1", since = "1.0.0")]
         #[rustc_diagnostic_item = "deref_method"]
         fn deref(&self) -> &Self::Target;
+    }
+
+    impl<T: ?Sized> Deref for &T {
+        type Target = T;
+
+        fn deref(&self) -> &T {
+            *self
+        }
+    }
+
+    impl<T: ?Sized> Deref for &mut T {
+        type Target = T;
+
+        fn deref(&self) -> &T {
+            *self
+        }
     }
 
     #[lang = "fn_once"]
@@ -425,13 +438,20 @@ pub mod cell {
 }
 
 pub mod pin {
-    #[stable(feature = "pin", since = "1.33.0")]
+    use crate::ops::Deref;
+
     #[lang = "pin"]
     #[fundamental]
     #[repr(transparent)]
     #[derive(Copy, Clone)]
     pub struct Pin<P> {
-        _pointer: P,
+        pointer: P,
+    }
+
+    impl<P: Deref> Pin<P> {
+        pub const unsafe fn into_inner_unchecked(pin: Pin<P>) -> P {
+            pin.pointer
+        }
     }
 }
 
