@@ -489,6 +489,12 @@ pub mod convert {
         #[lang = "from"]
         fn from(_: T) -> Self;
     }
+
+    impl<T> From<T> for T {
+        fn from(t: T) -> T {
+            t
+        }
+    }
 }
 
 pub mod cell {
