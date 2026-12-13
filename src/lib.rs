@@ -219,6 +219,7 @@ pub mod mem {
 }
 
 pub mod ptr {
+    use crate::intrinsics;
     use crate::marker::Sized;
 
     #[repr(transparent)]
@@ -232,6 +233,22 @@ pub mod ptr {
     pub unsafe fn drop_in_place<T: ?Sized>(to_drop: *mut T) {
         // Code here does not matter - this is replaced by the
         // real drop glue by the compiler.
+    }
+
+    #[inline]
+    pub unsafe fn write<T>(dst: *mut T, src: T) {
+        // SAFETY: the caller must uphold the safety contract for `move_val_init`.
+        unsafe { intrinsics::move_val_init(&mut *dst, src) }
+    }
+
+    #[lang = "mut_ptr"]
+    impl<T: ?Sized> *mut T {
+        pub unsafe fn write(self, val: T)
+        where
+            T: Sized,
+        {
+            unsafe { write(self, val) }
+        }
     }
 }
 
@@ -260,6 +277,8 @@ pub mod intrinsics {
 
         #[rustc_const_stable(feature = "const_abort", since = "1.40.0")]
         pub fn abort() -> !;
+
+        pub fn move_val_init<T>(dst: *mut T, src: T);
     }
 }
 
@@ -495,6 +514,12 @@ pub mod pin {
     }
 
     impl<P: Deref> Pin<P> {
+        #[lang = "new_unchecked"]
+        #[inline(always)]
+        pub const unsafe fn new_unchecked(pointer: P) -> Pin<P> {
+            Pin { pointer }
+        }
+
         pub const unsafe fn into_inner_unchecked(pin: Pin<P>) -> P {
             pin.pointer
         }
