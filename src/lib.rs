@@ -28,7 +28,7 @@ mod prelude {
 
         pub use crate::default::Default;
 
-        pub use crate::ops::{Deref, Drop, FnMut, FnOnce};
+        pub use crate::ops::{Deref, DerefMut, Drop, FnMut, FnOnce};
     }
 }
 
@@ -145,6 +145,7 @@ pub mod default {
 pub mod mem {
     use crate::clone::Clone;
     use crate::marker::{Copy, Sized};
+    use crate::ops::{Deref, DerefMut};
     use crate::ptr;
 
     pub const fn size_of<T>() -> usize {
@@ -156,7 +157,22 @@ pub mod mem {
     // , Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
     #[repr(transparent)]
     pub struct ManuallyDrop<T: ?Sized> {
-        _value: T,
+        value: T,
+    }
+
+    impl<T: ?Sized> Deref for ManuallyDrop<T> {
+        type Target = T;
+        #[inline(always)]
+        fn deref(&self) -> &T {
+            &self.value
+        }
+    }
+
+    impl<T: ?Sized> DerefMut for ManuallyDrop<T> {
+        #[inline(always)]
+        fn deref_mut(&mut self) -> &mut T {
+            &mut self.value
+        }
     }
 
     // Lang item so we can wrap other types in it. This is useful for generators.
@@ -175,6 +191,16 @@ pub mod mem {
 
         pub unsafe fn assume_init_drop(&mut self) {
             unsafe { ptr::drop_in_place(self.as_mut_ptr()) }
+        }
+
+        #[inline(always)]
+        pub unsafe fn assume_init_mut(&mut self) -> &mut T {
+            // SAFETY: the caller must guarantee that `self` is initialized.
+            // This also means that `self` must be a `value` variant.
+            unsafe {
+                // intrinsics::assert_inhabited::<T>();
+                &mut *self.value
+            }
         }
 
         pub const fn as_mut_ptr(&mut self) -> *mut T {
@@ -283,6 +309,20 @@ pub mod ops {
         type Target = T;
 
         fn deref(&self) -> &T {
+            *self
+        }
+    }
+
+    #[lang = "deref_mut"]
+    pub trait DerefMut: Deref {
+        /// Mutably dereferences the value.
+        fn deref_mut(&mut self) -> &mut Self::Target;
+    }
+
+    impl<T: ?Sized> !DerefMut for &T {}
+
+    impl<T: ?Sized> DerefMut for &mut T {
+        fn deref_mut(&mut self) -> &mut T {
             *self
         }
     }
