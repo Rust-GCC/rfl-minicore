@@ -74,11 +74,33 @@ pub mod iter {
 }
 
 pub mod result {
+    use crate::ops::Try;
+
     pub enum Result<T, E> {
         #[lang = "Ok"]
         Ok(T),
         #[lang = "Err"]
         Err(E),
+    }
+
+    impl<T, E> Try for Result<T, E> {
+        type Ok = T;
+        type Error = E;
+
+        #[inline]
+        fn into_result(self) -> Self {
+            self
+        }
+
+        #[inline]
+        fn from_ok(v: T) -> Self {
+            Ok(v)
+        }
+
+        #[inline]
+        fn from_error(v: E) -> Self {
+            Err(v)
+        }
     }
 }
 
